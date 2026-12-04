@@ -147,6 +147,7 @@ def alert(cam: dict, report_ts: str) -> dict:
 
 store = Cameras(Path(os.environ.get("CAMERAS_FILE") or Path(__file__).with_name("cameras.json")))
 _buckets: dict[str, list[float]] = {}
+MAX_CLIENTS = 10_000
 
 
 def client_key(forwarded_for: str | None, peer: str | None) -> str:
@@ -185,14 +186,29 @@ def _trusted(request: Request) -> bool:
                                f"Bearer {TRUSTED_TOKEN}".encode())
 
 
+def _make_room(now: float) -> None:
+    """Forget whoever has been quiet for a minute, then the lightest users.
+
+    Never everyone at once: clearing the whole table let a caller with a
+    large IPv6 block rotate through /64s until it emptied, and come back
+    to a fresh limit. A scraper already at its limit has the most hits,
+    so it is the last to be forgotten.
+    """
+    for k in [k for k, v in _buckets.items() if not v or now - v[-1] >= 60]:
+        del _buckets[k]
+    if len(_buckets) > MAX_CLIENTS:
+        for k in sorted(_buckets, key=lambda k: len(_buckets[k]))[: len(_buckets) - MAX_CLIENTS // 2]:
+            del _buckets[k]
+
+
 def _limited(request: Request) -> bool:
     if _trusted(request):
         return False
     ip = client_key(request.headers.get("x-forwarded-for"),
                     request.client.host if request.client else None)
     now = time.monotonic()
-    if len(_buckets) > 10_000:
-        _buckets.clear()
+    if len(_buckets) > MAX_CLIENTS:
+        _make_room(now)
     hits = [t for t in _buckets.get(ip, []) if now - t < 60]
     if len(hits) >= RATE_PER_MIN:
         _buckets[ip] = hits

@@ -232,6 +232,28 @@ async def test_one_scrapers_limit_does_not_land_on_the_backend(server, monkeypat
         assert (await c.get("/flare/v1/snapshot", headers=wrong)).status_code == 429
 
 
+
+@pytest.mark.asyncio
+async def test_a_full_table_does_not_hand_a_scraper_a_fresh_limit(server, monkeypatch):
+    # Thousands of one-off addresses (a big IPv6 block, say) fill the table.
+    # Making room must not forget the scraper that is already at its limit.
+    import time
+    monkeypatch.setattr(server, "MAX_CLIENTS", 50)
+    now = time.monotonic()
+    server._buckets.clear()
+    server._buckets["203.0.113.9"] = [now] * server.RATE_PER_MIN
+    for i in range(60):
+        server._buckets[f"2001:db8:{i:x}::/64"] = [now]
+    server._buckets["198.51.100.1"] = [now - 120]  # quiet for two minutes
+    transport = httpx.ASGITransport(app=server.app, client=("169.254.1.1", 1))
+    async with httpx.AsyncClient(transport=transport, base_url="https://plugin.example") as c:
+        r = await c.get("/flare/v1/snapshot", headers={"X-Forwarded-For": "203.0.113.9"})
+        assert r.status_code == 429
+        assert (await c.get("/flare/v1/snapshot",
+                            headers={"X-Forwarded-For": "203.0.113.10"})).status_code == 200
+    assert "198.51.100.1" not in server._buckets
+    assert len(server._buckets) <= server.MAX_CLIENTS
+
 def test_the_shipped_file_is_what_the_server_expects():
     data = json.loads((HERE / "cameras.json").read_text(encoding="utf-8"))
     assert data["as_of"] and len(data["cameras"]) > 2000
