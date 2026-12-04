@@ -197,7 +197,8 @@ def _make_room(now: float) -> None:
     for k in [k for k, v in _buckets.items() if not v or now - v[-1] >= 60]:
         del _buckets[k]
     if len(_buckets) > MAX_CLIENTS:
-        for k in sorted(_buckets, key=lambda k: len(_buckets[k]))[: len(_buckets) - MAX_CLIENTS // 2]:
+        lightest = sorted(_buckets, key=lambda k: len(_buckets[k]))
+        for k in lightest[: len(_buckets) - MAX_CLIENTS // 2]:
             del _buckets[k]
 
 
