@@ -138,11 +138,19 @@ class Votes:
     forgeable count is a way to close a road rather than a cosmetic one.
     Untrusted votes therefore count towards hiding and nothing else: they
     can weaken what this plugin says, never strengthen it, and never extend
-    an alert's life.
+    an alert's life. And once a confirm token is configured they don't hide
+    either (see ``anonymous_hides``): three addresses were still enough to
+    take a real alert off everyone's map.
     """
 
     def __init__(self, now: Callable[[], float] | None = None) -> None:
         self._now = now or time.time
+        # Whether anonymous "gone" votes may hide an alert. True only when the
+        # deployment has no token at all, so there is nobody better to ask.
+        # With a confirm token configured, signed-in people's votes arrive
+        # through the trusted backend, and three addresses anywhere on the
+        # internet hiding an alert from every driver is too cheap.
+        self.anonymous_hides = True
         self._up: dict[str, set[str]] = {}
         self._gone: dict[str, set[str]] = {}
         self._confirmed_at: dict[str, float] = {}
@@ -187,7 +195,10 @@ class Votes:
         return self._confirmed_at.get(alert_id)
 
     def hidden(self, alert_id: str) -> bool:
-        return len(self._gone.get(alert_id, ())) >= GONE_VOTES_TO_HIDE
+        voters = self._gone.get(alert_id, ())
+        if not self.anonymous_hides:
+            voters = [v for v in voters if v.startswith("t:")]
+        return len(voters) >= GONE_VOTES_TO_HIDE
 
     def _prune(self, now: float) -> None:
         for alert_id in [a for a, t in self._touched.items() if now - t > VOTE_TTL_S]:

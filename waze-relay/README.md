@@ -357,8 +357,10 @@ voter is not whatever arrived in the `reporter` field. On a listing that
 advertises no authentication that field is not an identity, so:
 
 - An unauthenticated caller counts once per address, folded to the /64 for
-  IPv6. Hiding an alert costs three distinct addresses, not three invented
-  strings.
+  IPv6. With no token configured, hiding an alert costs three distinct
+  addresses, not three invented strings. Once `FLARE_CONFIRM_TOKEN` (or
+  `FLARE_TOKEN`) is set, anonymous "gone" votes are kept but hide nothing:
+  only trusted votes can take an alert off the map.
 - A caller holding `FLARE_CONFIRM_TOKEN` is believed about who is voting, so
   its `reporter` pseudonyms count separately. That is for a mediated backend,
   which is one address forwarding many people's votes.
