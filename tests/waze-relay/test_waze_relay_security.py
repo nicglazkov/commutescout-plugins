@@ -395,3 +395,22 @@ def _restore_module_state():
     (relay.store, relay.TOKEN, relay.CONFIRM_TOKEN,
      relay.RATE_PER_MIN, relay.CONFIRM_PER_MIN, relay.REPORTS) = before
     relay._buckets.clear()
+
+
+async def test_with_a_confirm_token_anonymous_addresses_cannot_hide(monkeypatch):
+    """The Dec 6 outside test: three distinct addresses hid an alert from
+    everyone. Once the backend has a token, only trusted votes hide."""
+    monkeypatch.setattr(relay, "CONFIRM_TOKEN", "confirm-secret")
+    store = _store()
+    async with _client(store) as client:
+        for i, address in enumerate(("203.0.113.7", "198.51.100.4", "192.0.2.9",
+                                     "192.0.2.77", "198.51.100.99")):
+            response = await _vote(client, address=address, reporter=f"someone-{i}")
+            assert response.status_code == 200
+    assert not store.votes.hidden("wz:abc-123")
+    assert store.records(), "anonymous votes must not take the alert off the map"
+    async with _client(store) as client:
+        for i in range(3):
+            await _vote(client, address="203.0.113.7", reporter=f"r:person-{i}",
+                        token="confirm-secret")
+    assert store.votes.hidden("wz:abc-123"), "signed-in people still can"

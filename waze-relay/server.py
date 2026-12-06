@@ -37,7 +37,7 @@ from starlette.routing import Route
 from store import CELL_RADIUS_M, Store
 from waze.source import WazeSource
 
-VERSION = "1.3.0"
+VERSION = "1.3.1"
 # The United States, Alaska and Hawaii included. Coverage is what the plugin
 # will answer for, not what it fetches: it only ever fetches the one-degree
 # cells somebody asked about, so a wide box costs nothing on its own.
@@ -331,6 +331,9 @@ async def confirm(request: Request) -> JSONResponse:
     # rather than whatever it put in "reporter". See store.Votes.
     voter = store.votes.voter(str(body.get("reporter") or "anonymous")[:64],
                               clientip.key_for(request), trusted=_trusted(request))
+    # Anonymous votes hide nothing once a token exists. Set here, beside the
+    # only place votes come in, so it always follows the configured tokens.
+    store.votes.anonymous_hides = not (TOKEN or CONFIRM_TOKEN)
     store.votes.add(alert_id, vote, voter)
     record = store.record_by_id(alert_id)
     return JSONResponse(record if record is not None else {"id": alert_id, "hidden": True})
