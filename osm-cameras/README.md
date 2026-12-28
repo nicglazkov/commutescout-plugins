@@ -15,7 +15,7 @@ States, from open data.
 
 | Source | Covers | Cameras |
 |---|---|---|
-| OpenStreetMap | Nationwide, wherever volunteers have mapped | about 1,470 |
+| OpenStreetMap | Nationwide, wherever volunteers have mapped | about 1,640 |
 | City of Chicago open data | Chicago, complete | about 510 |
 | District of Columbia open data | Washington DC, complete | about 280 |
 | San Francisco open data | San Francisco speed cameras, complete | about 55 |
